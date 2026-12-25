@@ -144,7 +144,7 @@ function genRent(){
 function ledger(tid){
   var rows=[];
   S.charges.forEach(function(c){if(c.tenantId===tid)rows.push({k:"c",id:c.id,date:c.date,label:c.type==="rent"?"Rent due":c.type==="late"?"Late fee":(c.note||"Charge"),note:c.type==="rent"?"":c.note,amt:r2(c.amount)})});
-  S.payments.forEach(function(p){if(p.tenantId===tid)rows.push({k:"p",id:p.id,date:p.date,label:"Payment"+(p.method?" ("+p.method+")":""),note:p.note,amt:-r2(p.amount)})});
+  S.payments.forEach(function(p){if(p.tenantId===tid)rows.push({k:"p",id:p.id,refund:!!p.refund,date:p.date,label:(p.refund?"Refund to tenant":"Payment")+(p.method?" ("+p.method+")":""),note:p.note,amt:-r2(p.amount)})});
   rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.k===b.k?0:(a.k==="c"?-1:1))});
   var bal=0;rows.forEach(function(r){bal=r2(bal+r.amt);r.bal=bal});
   return rows;
@@ -265,6 +265,21 @@ function addPayment(tid,pid){
     save();
   },p?function(){if(!confirmDel("Delete this payment?"))return;S.payments=S.payments.filter(function(x){return x.id!==p.id});save();closeSheet();render()}:null);
 }
+function addRefund(tid,pid){
+  var t=tenant(tid),p=pid?byId(S.payments,pid):null,b=balance(tid);
+  openForm(p?"Edit refund":"Refund to tenant - "+t.name,[
+    {k:"amount",label:"Amount you gave back",type:"number",req:true,def:p?-p.amount:(b<0?-b:"")},
+    {k:"date",label:"Date",type:"date",def:today()},
+    {k:"method",label:"How you paid it back",type:"select",opts:METHODS,def:"Cash"},
+    {k:"note",label:"Note (optional)"}
+  ],p?{amount:-p.amount,date:p.date,method:p.method,note:p.note}:null,function(o){
+    if(!(o.amount>0))return "Enter the amount you gave back";
+    if(!o.date)o.date=today();
+    if(p){p.amount=-o.amount;p.date=o.date;p.method=o.method;p.note=o.note}else{S.payments.push({id:uid(),tenantId:tid,amount:-o.amount,date:o.date,method:o.method,note:o.note,refund:true})}
+    save();toast("Refund saved");
+  },p?function(){if(!confirmDel("Delete this refund?"))return;S.payments=S.payments.filter(function(x){return x.id!==p.id});save();closeSheet();render()}:null,
+  "Use this when you hand money back to the tenant. It lowers their credit and your income. If a payment was only typed in by mistake, delete that payment instead.");
+}
 function addCharge(tid,cid){
   var t=tenant(tid),c=cid?byId(S.charges,cid):null;
   openForm(c?"Edit charge":"Add a charge - "+t.name,[
@@ -293,10 +308,11 @@ function addDeposit(tid,did){
   ],d,function(o){
     if(!(o.amount>0))return "Enter the amount";
     if(!o.date)o.date=today();
+    if(o.type!=="received"){var held=r2(depositHeld(tid)-(d?(d.type==="received"?1:-1)*d.amount:0));if(o.amount>held+0.004)return held>0?"Only "+money(held)+" of deposit is held for this tenant":"No deposit is held for this tenant. To give back rent, use Refund credit or delete the payment."}
     if(d){d.type=o.type;d.amount=o.amount;d.date=o.date;d.note=o.note}else{S.deposits.push({id:uid(),tenantId:tid,type:o.type,amount:o.amount,date:o.date,note:o.note})}
     save();
   },d?function(){if(!confirmDel("Delete this deposit entry?"))return;S.deposits=S.deposits.filter(function(x){return x.id!==d.id});save();closeSheet();render()}:null,
-  "Deposits are tracked on their own. They are not counted as rent income unless you keep them.");
+  "This is only for the security deposit. Deposits are tracked on their own and are not rent. To take back a rent payment, delete the payment or use Refund credit.");
 }
 function addExpense(eid){
   if(!S.properties.length){toast("Add a property first");return editProperty()}
@@ -388,14 +404,14 @@ function viewTenant(t){
   var s=status(t),b=balance(t.id),rows=ledger(t.id),h="";
   h+='<button class="link" data-a="back">Back to all tenants</button>';
   h+='<div class="card"><div class="row"><div><h3>'+esc(t.name)+' <span class="pill '+(isActive(t)?s.cls:"off")+'">'+esc(isActive(t)?s.txt:"Moved out")+'</span></h3><div class="mut">'+esc(place(t))+' - '+money(t.rent)+' per '+freqWord(t.freq)+(t.phone?' - '+esc(t.phone):'')+'</div>'+(t.leaseEnd?'<div class="mut">Lease ends '+nice(t.leaseEnd)+'</div>':'')+'</div><div class="num" style="text-align:right"><b style="font-size:20px">'+money(b)+'</b><div class="mut">'+(b>0?"owed":b<0?"credit":"balance")+'</div></div></div>';
-  h+='<div class="btns"><button class="pri" data-a="pay" data-id="'+t.id+'">Record payment</button><button data-a="charge" data-id="'+t.id+'">Add charge</button><button data-a="deposit" data-id="'+t.id+'">Deposit</button><button data-a="statement" data-id="'+t.id+'">Print statement</button>'+(b>0?'<button data-a="remind" data-id="'+t.id+'">Copy reminder text</button>':'')+'<button data-a="edittenant" data-id="'+t.id+'">Edit</button></div></div>';
+  h+='<div class="btns"><button class="pri" data-a="pay" data-id="'+t.id+'">Record payment</button><button data-a="charge" data-id="'+t.id+'">Add charge</button><button data-a="deposit" data-id="'+t.id+'">Deposit</button><button data-a="statement" data-id="'+t.id+'">Print statement</button>'+(b>0?'<button data-a="remind" data-id="'+t.id+'">Copy reminder text</button>':'')+(b<-0.004?'<button data-a="refund" data-id="'+t.id+'">Refund credit</button>':'')+'<button data-a="edittenant" data-id="'+t.id+'">Edit</button></div></div>';
   var deps=S.deposits.filter(function(d){return d.tenantId===t.id});
   if(deps.length){h+='<div class="card"><div class="row"><h3>Security deposit</h3><div class="num"><b>'+money(depositHeld(t.id))+'</b> <span class="mut">held</span></div></div><table>'+deps.map(function(d){return '<tr data-a="editdeposit" data-id="'+d.id+'" style="cursor:pointer"><td>'+nice(d.date)+'</td><td>'+(d.type==="received"?"Received":d.type==="returned"?"Returned":"Kept")+(d.note?' <span class="mut">'+esc(d.note)+'</span>':'')+'</td><td class="r num">'+money(d.amount)+'</td></tr>'}).join("")+'</table></div>'}
   h+='<div id="tfile"></div>';
   h+='<h2>Ledger</h2><div class="card scroll">';
   if(!rows.length)h+='<div class="mut">Nothing here yet. Rent charges appear on each due date.</div>';
   else{h+='<table><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th class="r">Balance</th><th></th></tr>';
-    rows.slice().reverse().forEach(function(r){h+='<tr><td>'+nice(r.date)+'</td><td>'+esc(r.label)+(r.note?'<div class="mut">'+esc(r.note)+'</div>':'')+'</td><td class="r num">'+(r.k==="p"?'<span style="color:var(--ok)">'+money(r.amt)+'</span>':money(r.amt))+'</td><td class="r num">'+money(r.bal)+'</td><td class="r">'+(r.k==="p"?'<button class="sm" data-a="receipt" data-id="'+r.id+'">Receipt</button> <button class="sm" data-a="editpay" data-id="'+r.id+'">Edit</button>':'<button class="sm" data-a="editcharge" data-id="'+r.id+'">Edit</button>')+'</td></tr>'});
+    rows.slice().reverse().forEach(function(r){h+='<tr><td>'+nice(r.date)+'</td><td>'+esc(r.label)+(r.note?'<div class="mut">'+esc(r.note)+'</div>':'')+'</td><td class="r num">'+(r.k==="p"&&!r.refund?'<span style="color:var(--ok)">'+money(r.amt)+'</span>':money(r.amt))+'</td><td class="r num">'+money(r.bal)+'</td><td class="r">'+(r.k==="p"?(r.refund?'':'<button class="sm" data-a="receipt" data-id="'+r.id+'">Receipt</button> ')+'<button class="sm" data-a="editpay" data-id="'+r.id+'">Edit or delete</button>':'<button class="sm" data-a="editcharge" data-id="'+r.id+'">Edit</button>')+'</td></tr>'});
     h+='</table>'}
   h+='</div>';
   if(t.notes)h+='<div class="card"><h3>Notes</h3><div class="mut">'+esc(t.notes)+'</div></div>';
@@ -447,7 +463,7 @@ function viewMore(){
 }
 function guide(){
   showSheet('<div class="row"><h3>Start Here</h3><button class="sm" data-a="close">Close</button></div>'+
-  '<ol class="steps"><li><b>Add a property.</b> More, then + Property. Enter how many units or rooms you rent there.</li><li><b>Add each tenant.</b> Tenants, then + Tenant. Pick monthly, weekly or every 2 weeks, and the date to start charging rent from.</li><li><b>Rent adds itself.</b> On every due date the app adds the rent to that tenant\'s ledger. You never type rent due.</li><li><b>Record payments.</b> Tap + Payment at the top. A partial payment comes off the oldest balance first, so the amount still owed is always right.</li><li><b>Late rent.</b> After the grace period the tenant shows as Late. If you charge late fees, Home lists them for you to add or skip. You decide every time.</li><li><b>Receipts and statements.</b> In a tenant\'s ledger, tap Receipt next to a payment, or Print statement. Choose Save as PDF in the print window to send it.</li><li><b>Send the receipt.</b> After you save a payment the app offers to text the receipt to the tenant or share it as a PDF. You tap send.</li><li><b>Tenant file.</b> Open a tenant and set a passcode to keep photos of their ID, lease and move-in condition. The photos are encrypted on this device. There is no way to recover a forgotten passcode.</li><li><b>Expenses.</b> Add each repair, bill or supply run and pick the category.</li><li><b>Year end.</b> Reports shows income, expenses by category and net for each property. Print it or export CSV files for your tax preparer.</li><li><b>Back up.</b> More, then Back up now. Do it at least once a week. The app reminds you.</li></ol>'+
+  '<ol class="steps"><li><b>Add a property.</b> More, then + Property. Enter how many units or rooms you rent there.</li><li><b>Add each tenant.</b> Tenants, then + Tenant. Pick monthly, weekly or every 2 weeks, and the date to start charging rent from.</li><li><b>Rent adds itself.</b> On every due date the app adds the rent to that tenant\'s ledger. You never type rent due.</li><li><b>Record payments.</b> Tap + Payment at the top. A partial payment comes off the oldest balance first, so the amount still owed is always right.</li><li><b>Late rent.</b> After the grace period the tenant shows as Late. If you charge late fees, Home lists them for you to add or skip. You decide every time.</li><li><b>Receipts and statements.</b> In a tenant\'s ledger, tap Receipt next to a payment, or Print statement. Choose Save as PDF in the print window to send it.</li><li><b>Send the receipt.</b> After you save a payment the app offers to text the receipt to the tenant or share it as a PDF. You tap send.</li><li><b>Fixing a mistake.</b> Entered a payment by mistake? Tap Undo on the screen that follows, or tap Edit or delete next to it in the ledger. Gave money back to a tenant who overpaid? Open the tenant and tap Refund credit.</li><li><b>Tenant file.</b> Open a tenant and set a passcode to keep photos of their ID, lease and move-in condition. The photos are encrypted on this device. There is no way to recover a forgotten passcode.</li><li><b>Expenses.</b> Add each repair, bill or supply run and pick the category.</li><li><b>Year end.</b> Reports shows income, expenses by category and net for each property. Print it or export CSV files for your tax preparer.</li><li><b>Back up.</b> More, then Back up now. Do it at least once a week. The app reminds you.</li></ol>'+
   '<h3 style="margin-top:14px">Good to know</h3><p class="mut"><b>Where are my records?</b> In this browser on this device. Clearing your browser data erases them, which is why backups matter.<br><b>Phone and computer?</b> Each device keeps its own copy. Back up on one and Restore on the other to move records.<br><b>Deposits.</b> Kept separate from rent so your income numbers stay right.<br><b>Late fees and notices.</b> Rules differ by state and by lease. The app keeps records and does the math. It does not give legal or tax advice.</p>');
 }
 
@@ -461,6 +477,7 @@ function receiptSheet(pid,justSaved){
   h+='<div class="card" style="margin-top:10px"><div class="row"><div><b>'+esc(d.t.name)+'</b><div class="mut">'+esc(place(d.t))+' - '+nice(d.p.date)+(d.p.method?' - '+esc(d.p.method):'')+'</div></div><div class="num"><b>'+money(d.p.amount)+'</b></div></div><div class="mut" style="margin-top:6px">'+esc(balLine(d.after))+'</div></div>';
   h+='<p class="mut">Send '+esc(first)+' a receipt:</p><div class="btns"><a class="btn" href="sms:'+ph+'?&body='+encodeURIComponent(receiptText(pid))+'">Text receipt'+(ph?' to '+esc(first):'')+'</a><button data-a="rshare" data-id="'+pid+'">Share as PDF</button><button data-a="rcopy" data-id="'+pid+'">Copy receipt text</button><button data-a="rprint" data-id="'+pid+'">Print</button></div>';
   if(!ph)h+='<div class="hint">Add a phone number to this tenant and the text opens already addressed to them.</div>';
+  h+='<div class="btns" style="margin-top:18px"><button class="danger" data-a="undopay" data-id="'+pid+'">'+(justSaved?"Entered by mistake? Undo this payment":"Delete this payment")+'</button></div>';
   showSheet(h);
 }
 /* tiny one-page PDF writer so receipts can be shared with no internet and no add-ons */
@@ -679,7 +696,9 @@ document.addEventListener("click",function(e){
   else if(a==="togglepast"){V.showPast=!V.showPast;render()}
   else if(a==="quickpay")quickPay();
   else if(a==="pay"){e.stopPropagation();addPayment(id)}
-  else if(a==="editpay"){var p=byId(S.payments,id);addPayment(p.tenantId,id)}
+  else if(a==="editpay"){var p=byId(S.payments,id);if(p.refund)addRefund(p.tenantId,id);else addPayment(p.tenantId,id)}
+  else if(a==="refund")addRefund(id);
+  else if(a==="undopay"){if(window.confirm("Remove this payment? The tenant's balance goes back to what it was.")){S.payments=S.payments.filter(function(x){return x.id!==id});save();closeSheet();toast("Payment removed");render()}}
   else if(a==="charge")addCharge(id);
   else if(a==="editcharge"){var c=byId(S.charges,id);addCharge(c.tenantId,id)}
   else if(a==="deposit")addDeposit(id);
