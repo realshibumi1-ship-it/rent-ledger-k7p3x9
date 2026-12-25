@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DoorLedger - Landlord Rent Tracker</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1f2a27;--mut:#66736f;--line:#e2dccf;--pri:#1f6f5c;--pri-ink:#fff;--soft:#e3f0ec;--warn:#b4541a;--warnbg:#fbeadc;--bad:#a12d2d;--badbg:#f8e1e1;--ok:#1f6f5c;--okbg:#e3f0ec}
+@media (prefers-color-scheme:dark){:root{--bg:#141a18;--card:#1d2522;--ink:#eaf0ed;--mut:#9aa8a3;--line:#2f3a36;--pri:#4fb99f;--pri-ink:#0d1614;--soft:#22332e;--warn:#f0a36b;--warnbg:#3a2a1d;--bad:#f08a8a;--badbg:#3a2020;--ok:#4fb99f;--okbg:#22332e}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+#app{max-width:860px;margin:0 auto;padding:14px 14px 96px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}
+header.top h1{font-size:20px;margin:0;letter-spacing:.2px}
+header.top small{color:var(--mut);display:block;font-size:12px}
+h2{font-size:17px;margin:20px 0 8px}
+h3{font-size:15px;margin:0 0 4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(4,1fr)}}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.stat span{color:var(--mut);font-size:12.5px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row>div:first-child{min-width:0;flex:1}
+.mut{color:var(--mut);font-size:13px}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+button{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 14px;min-height:44px;cursor:pointer}
+button.pri{background:var(--pri);border-color:var(--pri);color:var(--pri-ink);font-weight:600}
+button.sm{min-height:36px;padding:6px 10px;font-size:14px}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button.link{border:0;background:none;color:var(--pri);padding:4px 0;min-height:0;text-decoration:underline}
+.pill{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.late{background:var(--badbg);color:var(--bad)}.pill.due{background:var(--warnbg);color:var(--warn)}.pill.off{background:var(--line);color:var(--mut)}
+.note{background:var(--warnbg);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;font-size:14px}
+.note.info{background:var(--soft)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom)}
+nav.tabs button{flex:1;max-width:172px;border:0;border-radius:0;background:none;min-height:58px;font-size:13px;color:var(--mut)}
+nav.tabs button.on{color:var(--pri);font-weight:700;box-shadow:inset 0 3px 0 var(--pri)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--mut);font-weight:600}
+td.r,th.r{text-align:right}
+td:first-child{white-space:nowrap}
+td button.sm{margin:2px 0}
+.scroll{overflow-x:auto}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+#modal.on{display:flex}
+#modal .sheet{background:var(--card);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+@media(min-width:640px){#modal{align-items:center}#modal .sheet{border-radius:16px}}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:70px}
+.hint{font-size:12px;color:var(--mut);margin-top:3px}
+#toast{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:99px;font-size:14px;display:none;z-index:30}
+ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:6px 0}
+#print{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  #app,nav.tabs,#modal,#toast{display:none!important}
+  #print{display:block;padding:24px;font-size:13px;color:#000}
+  #print h1{font-size:20px;margin:0 0 2px}#print h2{font-size:15px;margin:16px 0 6px}
+  #print th,#print td{border-bottom:1px solid #bbb;color:#000}
+  #print .mut{color:#444}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav class="tabs" id="tabs"></nav>
+<div id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<div id="print"></div>
+<script>
+"use strict";
+/* DoorLedger - one-file landlord rent tracker. Runs offline. All data stays in this browser. */
+var APP_NAME="DoorLedger", KEY="doorledger.v1";
+var SCHED_E=["Advertising","Auto and travel","Cleaning and maintenance","Commissions","Insurance","Legal and professional fees","Management fees","Mortgage interest","Other interest","Repairs","Supplies","Taxes","Utilities","Other"];
+var METHODS=["Cash","Check","Zelle","Cash App","Venmo","Money order","Bank transfer","Card","Other"];
+var memOnly=false;
+
+function blank(){return {v:1,settings:{business:"",currency:"$",graceDays:5,feeType:"flat",feeAmt:50,lastBackup:"",changedSinceBackup:false},properties:[],tenants:[],charges:[],payments:[],expenses:[],deposits:[],skipped:{},dismissedFees:{}}}
+function load(){try{var raw=localStorage.getItem(KEY);if(raw){var s=JSON.parse(raw);return normalize(s)}}catch(e){memOnly=true}return blank()}
+function normalize(s){var b=blank();for(var k in b){if(s[k]===undefined)s[k]=b[k]}for(var j in b.settings){if(s.settings[j]===undefined)s.settings[j]=b.settings[j]}return s}
+function save(mark){if(mark!==false)S.settings.changedSinceBackup=true;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){memOnly=true}}
+var S=load();
+var V={tab:"home",tenantId:null,year:new Date().getFullYear(),prop:"all",showPast:false};
+
+/* ---------- helpers ---------- */
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function r2(n){return Math.round((Number(n)||0)*100)/100}
+function pd(s){var p=String(s).split("-");return new Date(+p[0],+p[1]-1,+p[2])}
+function fd(d){return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+function today(){return fd(new Date())}
+function addDays(s,n){var d=pd(s);d.setDate(d.getDate()+n);return fd(d)}
+function nice(s){if(!s)return "";var d=pd(s);return d.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"})}
+function money(n){n=r2(n);var a=Math.abs(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});return (n<0?"-":"")+S.settings.currency+a}
+function byId(list,id){for(var i=0;i<list.length;i++){if(list[i].id===id)return list[i]}return null}
+function prop(id){return byId(S.properties,id)}
+function tenant(id){return byId(S.tenants,id)}
+function isActive(t){return !t.moveOut||t.moveOut>=today()}
+function place(t){var p=prop(t.propId);return (p?p.name:"No property")+(t.unit?" - "+t.unit:"")}
+function toast(m){var el=document.getElementById("toast");el.textContent=m;el.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(function(){el.style.display="none"},2200)}
+function freqWord(f){return f==="weekly"?"week":f==="biweekly"?"2 weeks":"month"}
+
+/* ---------- rent engine ---------- */
+function dueDates(t,upTo){
+  var out=[],from=t.chargeFrom||t.start||today(),end=upTo;
+  if(t.moveOut&&t.moveOut<end)end=t.moveOut;
+  if(from>end)return out;
+  var guard=0;
+  if(t.freq==="weekly"||t.freq==="biweekly"){
+    var step=t.freq==="weekly"?7:14,d=from;
+    while(d<=end&&guard++<800){out.push(d);d=addDays(d,step)}
+  }else{
+    var day=Math.min(Math.max(parseInt(t.dueDay,10)||1,1),28),f=pd(from),y=f.getFullYear(),m=f.getMonth();
+    var cur=fd(new Date(y,m,day));
+    if(cur<from){m++;cur=fd(new Date(y,m,day))}
+    while(cur<=end&&guard++<800){out.push(cur);m++;cur=fd(new Date(y,m,day))}
+  }
+  return out;
+}
+function genRent(){
+  var have={},added=0,i;
+  for(i=0;i<S.charges.length;i++)have[S.charges[i].id]=1;
+  S.tenants.forEach(function(t){
+    if(!(Number(t.rent)>0))return;
+    dueDates(t,today()).forEach(function(d){
+      var id="rent-"+t.id+"-"+d;
+      if(have[id]||S.skipped[id])return;
+      S.charges.push({id:id,tenantId:t.id,date:d,type:"rent",amount:r2(t.rent),note:"Rent"});added++;
+    });
+  });
+  if(added)save();
+  return added;
+}
+function ledger(tid){
+  var rows=[];
+  S.charges.forEach(function(c){if(c.tenantId===tid)rows.push({k:"c",id:c.id,date:c.date,label:c.type==="rent"?"Rent due":c.type==="late"?"Late fee":(c.note||"Charge"),note:c.type==="rent"?"":c.note,amt:r2(c.amount)})});
+  S.payments.forEach(function(p){if(p.tenantId===tid)rows.push({k:"p",id:p.id,date:p.date,label:"Payment"+(p.method?" ("+p.method+")":""),note:p.note,amt:-r2(p.amount)})});
+  rows.sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.k===b.k?0:(a.k==="c"?-1:1))});
+  var bal=0;rows.forEach(function(r){bal=r2(bal+r.amt);r.bal=bal});
+  return rows;
+}
+function balance(tid){var b=0;S.charges.forEach(function(c){if(c.tenantId===tid)b+=Number(c.amount)||0});S.payments.forEach(function(p){if(p.tenantId===tid)b-=Number(p.amount)||0});return r2(b)}
+/* payments are applied to the oldest charges first, so partial payments are handled automatically */
+function openCharges(tid){
+  var cs=S.charges.filter(function(c){return c.tenantId===tid}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:0});
+  var paid=0;S.payments.forEach(function(p){if(p.tenantId===tid)paid+=Number(p.amount)||0});
+  return cs.map(function(c){var a=r2(c.amount),use=Math.min(a,paid);paid=r2(paid-use);return {c:c,open:r2(a-use)}}).filter(function(x){return x.open>0.004});
+}
+function lateInfo(tid){
+  var g=parseInt(S.settings.graceDays,10)||0,t0=today(),late=[],oldest="";
+  openCharges(tid).forEach(function(x){if(x.c.type==="rent"&&addDays(x.c.date,g)<t0){late.push(x);if(!oldest||x.c.date<oldest)oldest=x.c.date}});
+  return {late:late,oldest:oldest};
+}
+function feeSuggestions(){
+  var amt=Number(S.settings.feeAmt)||0,out=[];if(amt<=0)return out;
+  var has={};S.charges.forEach(function(c){if(c.lateFor)has[c.lateFor]=1});
+  S.tenants.forEach(function(t){lateInfo(t.id).late.forEach(function(x){
+    if(has[x.c.id]||S.dismissedFees[x.c.id])return;
+    var fee=S.settings.feeType==="pct"?r2(x.c.amount*amt/100):r2(amt);
+    if(fee>0)out.push({t:t,c:x.c,fee:fee});
+  })});
+  return out;
+}
+function status(t){
+  var b=balance(t.id);
+  if(b<=0.004)return {cls:"ok",txt:b<-0.004?"Credit "+money(-b):"Paid up"};
+  var li=lateInfo(t.id);
+  if(li.late.length)return {cls:"late",txt:"Late since "+nice(li.oldest)};
+  return {cls:"due",txt:"Due"};
+}
+
+/* ---------- forms ---------- */
+function openForm(title,fields,vals,onSave,onDelete,intro){
+  var h='<div class="row"><h3>'+esc(title)+'</h3><button class="sm" data-a="close">Close</button></div>';
+  if(intro)h+='<p class="mut">'+intro+'</p>';
+  h+='<form id="f">';
+  fields.forEach(function(f){
+    var v=vals&&vals[f.k]!=null?vals[f.k]:(f.def!=null?f.def:"");
+    h+='<label for="f_'+f.k+'">'+esc(f.label)+'</label>';
+    if(f.type==="select"){h+='<select id="f_'+f.k+'">'+f.opts.map(function(o){var ov=o.v!==undefined?o.v:o,ol=o.l!==undefined?o.l:o;return '<option value="'+esc(ov)+'"'+(String(ov)===String(v)?" selected":"")+'>'+esc(ol)+'</option>'}).join("")+'</select>'}
+    else if(f.type==="textarea"){h+='<textarea id="f_'+f.k+'">'+esc(v)+'</textarea>'}
+    else{h+='<input id="f_'+f.k+'" type="'+(f.type||"text")+'"'+(f.type==="number"?' step="0.01" inputmode="decimal"':'')+' value="'+esc(v)+'"'+(f.req?" required":"")+'>'}
+    if(f.hint)h+='<div class="hint">'+esc(f.hint)+'</div>';
+  });
+  h+='<div class="btns"><button class="pri" type="submit">Save</button>'+(onDelete?'<button type="button" class="danger" data-a="formdel">Delete</button>':'')+'</div></form>';
+  showSheet(h);
+  var form=document.getElementById("f");
+  form.onsubmit=function(e){e.preventDefault();var o={};fields.forEach(function(f){var el=document.getElementById("f_"+f.k);o[f.k]=f.type==="number"?r2(el.value):el.value.trim()});var err=onSave(o);if(err){toast(err);return}closeSheet();render()};
+  openForm.del=onDelete||null;
+}
+function showSheet(h){document.getElementById("sheet").innerHTML=h;document.getElementById("modal").classList.add("on")}
+function closeSheet(){document.getElementById("modal").classList.remove("on")}
+function propOpts(){return S.properties.map(function(p){return {v:p.id,l:p.name}})}
+
+function editProperty(id){
+  var p=id?prop(id):null;
+  openForm(p?"Edit property":"Add property",[
+    {k:"name",label:"Property name",req:true,hint:"Example: Maple St Duplex"},
+    {k:"address",label:"Address (optional)"},
+    {k:"units",label:"How many units or rooms can you rent here?",type:"number",def:1,hint:"Used to show how full the property is."}
+  ],p,function(o){
+    if(!o.name)return "Give the property a name";
+    o.units=Math.max(1,Math.round(o.units||1));
+    if(p){p.name=o.name;p.address=o.address;p.units=o.units}else{S.properties.push({id:uid(),name:o.name,address:o.address,units:o.units})}
+    save();
+  },p?function(){
+    if(S.tenants.some(function(t){return t.propId===p.id}))return toast("Move or delete this property's tenants first");
+    if(!confirmDel("Delete this property and its expenses?"))return;
+    S.properties=S.properties.filter(function(x){return x.id!==p.id});S.expenses=S.expenses.filter(function(x){return x.propId!==p.id});save();closeSheet();render();
+  }:null);
+}
+function editTenant(id){
+  if(!S.properties.length){toast("Add a property first");return editProperty()}
+  var t=id?tenant(id):null;
+  openForm(t?"Edit tenant":"Add tenant",[
+    {k:"name",label:"Tenant name",req:true},
+    {k:"propId",label:"Property",type:"select",opts:propOpts()},
+    {k:"unit",label:"Unit or room (optional)",hint:"Example: Unit 2, Room B, Bed 3"},
+    {k:"phone",label:"Phone (optional)"},
+    {k:"rent",label:"Rent amount",type:"number",req:true},
+    {k:"freq",label:"Rent is due every",type:"select",opts:[{v:"monthly",l:"Month"},{v:"weekly",l:"Week"},{v:"biweekly",l:"2 weeks"}],def:"monthly"},
+    {k:"dueDay",label:"Due day of the month (monthly rent only)",type:"number",def:1,hint:"1 to 28. Weekly rent uses the weekday of the date below."},
+    {k:"chargeFrom",label:"Start charging rent from",type:"date",def:today(),hint:"The first due date you want tracked here. Past dates will add back rent."},
+    {k:"leaseEnd",label:"Lease end date (optional)",type:"date"},
+    {k:"moveOut",label:"Move-out date (leave blank while they live there)",type:"date"},
+    {k:"notes",label:"Notes (optional)",type:"textarea"}
+  ],t,function(o){
+    if(!o.name)return "Enter the tenant's name";
+    if(!(o.rent>0))return "Enter the rent amount";
+    o.dueDay=Math.min(28,Math.max(1,Math.round(o.dueDay||1)));
+    if(!o.chargeFrom)o.chargeFrom=today();
+    if(t){for(var k in o)t[k]=o[k]}else{o.id=uid();S.tenants.push(o);V.tenantId=o.id}
+    save();genRent();
+  },t?function(){
+    if(!confirmDel("Delete this tenant and their whole payment history? This cannot be undone. Use a move-out date instead if you want to keep the records."))return;
+    S.tenants=S.tenants.filter(function(x){return x.id!==t.id});
+    ["charges","payments","deposits"].forEach(function(k){S[k]=S[k].filter(function(x){return x.tenantId!==t.id})});
+    V.tenantId=null;save();closeSheet();render();
+  }:null);
+}
+function addPayment(tid,pid){
+  var t=tenant(tid),p=pid?byId(S.payments,pid):null,b=balance(tid);
+  openForm(p?"Edit payment":"Record payment - "+t.name,[
+    {k:"amount",label:"Amount received",type:"number",req:true,def:b>0?b:t.rent,hint:"Partial payments are fine. They come off the oldest balance first."},
+    {k:"date",label:"Date received",type:"date",def:today()},
+    {k:"method",label:"How they paid",type:"select",opts:METHODS,def:"Cash"},
+    {k:"note",label:"Note (optional)",hint:"Check number, who dropped it off, and so on"}
+  ],p,function(o){
+    if(!(o.amount>0))return "Enter the amount received";
+    if(!o.date)o.date=today();
+    if(p){p.amount=o.amount;p.date=o.date;p.method=o.method;p.note=o.note}else{S.payments.push({id:uid(),tenantId:tid,amount:o.amount,date:o.date,method:o.method,note:o.note})}
+    save();toast("Payment saved");
+  },p?function(){if(!confirmDel("Delete this payment?"))return;S.payments=S.payments.filter(function(x){return x.id!==p.id});save();closeSheet();render()}:null);
+}
+function addCharge(tid,cid){
+  var t=tenant(tid),c=cid?byId(S.charges,cid):null;
+  openForm(c?"Edit charge":"Add a charge - "+t.name,[
+    {k:"type",label:"Type",type:"select",opts:[{v:"other",l:"Other charge (utilities, damage, key)"},{v:"late",l:"Late fee"},{v:"rent",l:"Rent"}],def:"other"},
+    {k:"amount",label:"Amount",type:"number",req:true},
+    {k:"date",label:"Date",type:"date",def:today()},
+    {k:"note",label:"What is it for?"}
+  ],c,function(o){
+    if(!(o.amount>0))return "Enter the amount";
+    if(!o.date)o.date=today();
+    if(c){c.type=o.type;c.amount=o.amount;c.date=o.date;c.note=o.note}else{S.charges.push({id:uid(),tenantId:tid,type:o.type,amount:o.amount,date:o.date,note:o.note})}
+    save();
+  },c?function(){
+    if(!confirmDel(c.type==="rent"?"Remove this rent charge? It will not be added back.":"Delete this charge?"))return;
+    if(c.id.indexOf("rent-")===0)S.skipped[c.id]=1;
+    S.charges=S.charges.filter(function(x){return x.id!==c.id});save();closeSheet();render();
+  }:null);
+}
+function addDeposit(tid,did){
+  var t=tenant(tid),d=did?byId(S.deposits,did):null;
+  openForm(d?"Edit deposit entry":"Security deposit - "+t.name,[
+    {k:"type",label:"What happened",type:"select",opts:[{v:"received",l:"Deposit received"},{v:"returned",l:"Returned to tenant"},{v:"kept",l:"Kept for damage or unpaid rent"}],def:"received"},
+    {k:"amount",label:"Amount",type:"number",req:true},
+    {k:"date",label:"Date",type:"date",def:today()},
+    {k:"note",label:"Note (optional)"}
+  ],d,function(o){
+    if(!(o.amount>0))return "Enter the amount";
+    if(!o.date)o.date=today();
+    if(d){d.type=o.type;d.amount=o.amount;d.date=o.date;d.note=o.note}else{S.deposits.push({id:uid(),tenantId:tid,type:o.type,amount:o.amount,date:o.date,note:o.note})}
+    save();
+  },d?function(){if(!confirmDel("Delete this deposit entry?"))return;S.deposits=S.deposits.filter(function(x){return x.id!==d.id});save();closeSheet();render()}:null,
+  "Deposits are tracked on their own. They are not counted as rent income unless you keep them.");
+}
+function addExpense(eid){
+  if(!S.properties.length){toast("Add a property first");return editProperty()}
+  var e=eid?byId(S.expenses,eid):null;
+  openForm(e?"Edit expense":"Add expense",[
+    {k:"amount",label:"Amount",type:"number",req:true},
+    {k:"date",label:"Date",type:"date",def:today()},
+    {k:"propId",label:"Property",type:"select",opts:propOpts(),def:V.prop!=="all"?V.prop:undefined},
+    {k:"category",label:"Category",type:"select",opts:SCHED_E,def:"Repairs",hint:"These match the expense lines on IRS Schedule E."},
+    {k:"vendor",label:"Paid to (optional)"},
+    {k:"note",label:"Note (optional)"}
+  ],e,function(o){
+    if(!(o.amount>0))return "Enter the amount";
+    if(!o.date)o.date=today();
+    if(e){for(var k in o)e[k]=o[k]}else{o.id=uid();S.expenses.push(o)}
+    save();
+  },e?function(){if(!confirmDel("Delete this expense?"))return;S.expenses=S.expenses.filter(function(x){return x.id!==e.id});save();closeSheet();render()}:null);
+}
+function editSettings(){
+  openForm("Settings",[
+    {k:"business",label:"Your name or business name",hint:"Shown on receipts and statements."},
+    {k:"currency",label:"Currency symbol",def:"$"},
+    {k:"graceDays",label:"Grace period (days after the due date before rent is late)",type:"number"},
+    {k:"feeType",label:"Late fee type",type:"select",opts:[{v:"flat",l:"Flat amount"},{v:"pct",l:"Percent of the rent"}]},
+    {k:"feeAmt",label:"Late fee amount (or percent). Use 0 for no late fees.",type:"number",hint:"The app only suggests a fee. You choose to add it. Check your lease and local law."}
+  ],S.settings,function(o){
+    S.settings.business=o.business;S.settings.currency=o.currency||"$";S.settings.graceDays=Math.max(0,Math.round(o.graceDays||0));S.settings.feeType=o.feeType;S.settings.feeAmt=Math.max(0,o.feeAmt||0);save();
+  });
+}
+function confirmDel(m){return window.confirm(m)}
+
+/* ---------- views ---------- */
+function render(){
+  genRent();
+  var a=document.getElementById("app"),h="";
+  h+='<header class="top"><div><h1>'+APP_NAME+'</h1><small>'+esc(S.settings.business||"Landlord rent tracker")+'</small></div><button class="pri sm" data-a="quickpay">+ Payment</button></header>';
+  if(memOnly)h+='<div class="note">This browser is not saving your entries. Use More, then Back up, before you close this page.</div>';
+  if(V.tab==="home")h+=viewHome();else if(V.tab==="tenants")h+=V.tenantId&&tenant(V.tenantId)?viewTenant(tenant(V.tenantId)):viewTenants();else if(V.tab==="money")h+=viewMoney();else if(V.tab==="reports")h+=viewReports();else h+=viewMore();
+  a.innerHTML=h;
+  var tabs=[["home","Home"],["tenants","Tenants"],["money","Expenses"],["reports","Reports"],["more","More"]];
+  document.getElementById("tabs").innerHTML=tabs.map(function(t){return '<button data-a="tab" data-id="'+t[0]+'" class="'+(V.tab===t[0]?"on":"")+'">'+t[1]+'</button>'}).join("");
+}
+function monthStats(){
+  var m=today().slice(0,7),exp=0,col=0,out=0,act=0,units=0;
+  S.charges.forEach(function(c){if(c.type==="rent"&&c.date.slice(0,7)===m)exp+=Number(c.amount)||0});
+  S.payments.forEach(function(p){if(p.date.slice(0,7)===m)col+=Number(p.amount)||0});
+  S.tenants.forEach(function(t){var b=balance(t.id);if(b>0)out+=b;if(isActive(t))act++});
+  S.properties.forEach(function(p){units+=Number(p.units)||1});
+  return {exp:r2(exp),col:r2(col),out:r2(out),act:act,units:units};
+}
+function viewHome(){
+  if(!S.properties.length&&!S.tenants.length){
+    return '<div class="card"><h3>Welcome. Three steps and you are tracking rent.</h3><ol class="steps"><li>Add a property.</li><li>Add each tenant with their rent and due date.</li><li>Tap <b>+ Payment</b> whenever someone pays.</li></ol><div class="btns"><button class="pri" data-a="addprop">Add my first property</button><button data-a="sample">Look around with sample data</button><button data-a="guide">Read the Start Here guide</button></div></div>'+
+    '<div class="note info">Your records stay on this device. Nothing is uploaded and there is no account.</div>';
+  }
+  var st=monthStats(),h="";
+  var days=S.settings.lastBackup?Math.round((pd(today())-pd(S.settings.lastBackup))/864e5):null;
+  if(S.settings.changedSinceBackup&&(days===null||days>=7))h+='<div class="note">'+(days===null?"You have not made a backup yet.":"Your last backup was "+days+" days ago.")+' <button class="link" data-a="backup">Back up now</button></div>';
+  h+='<div class="grid"><div class="stat"><b class="num">'+money(st.col)+'</b><span>Collected this month</span></div><div class="stat"><b class="num">'+money(st.exp)+'</b><span>Rent due this month</span></div><div class="stat"><b class="num">'+money(st.out)+'</b><span>Total owed to you</span></div><div class="stat"><b>'+st.act+' of '+st.units+'</b><span>Units rented</span></div></div>';
+  var fees=feeSuggestions();
+  if(fees.length){h+='<h2>Late fees to review</h2>';fees.forEach(function(f){h+='<div class="card"><div class="row"><div><b>'+esc(f.t.name)+'</b><div class="mut">Rent due '+nice(f.c.date)+' is past the grace period</div></div><div class="num">'+money(f.fee)+'</div></div><div class="btns"><button class="sm pri" data-a="addfee" data-id="'+f.c.id+'">Add late fee</button><button class="sm" data-a="skipfee" data-id="'+f.c.id+'">Skip this one</button></div></div>'})}
+  var owing=S.tenants.filter(function(t){return balance(t.id)>0.004}).sort(function(a,b){return balance(b.id)-balance(a.id)});
+  h+='<h2>Who owes</h2>';
+  if(!owing.length)h+='<div class="card mut">Everyone is paid up.</div>';
+  owing.forEach(function(t){var s=status(t);h+='<div class="card"><div class="row"><div><b>'+esc(t.name)+'</b> <span class="pill '+s.cls+'">'+esc(s.txt)+'</span><div class="mut">'+esc(place(t))+'</div></div><div class="num"><b>'+money(balance(t.id))+'</b></div></div><div class="btns"><button class="sm pri" data-a="pay" data-id="'+t.id+'">Record payment</button><button class="sm" data-a="remind" data-id="'+t.id+'">Copy reminder text</button><button class="sm" data-a="open" data-id="'+t.id+'">Ledger</button></div></div>'});
+  var soon=S.tenants.filter(function(t){return isActive(t)&&t.leaseEnd&&t.leaseEnd>=today()&&t.leaseEnd<=addDays(today(),60)});
+  if(soon.length){h+='<h2>Leases ending in the next 60 days</h2>';soon.forEach(function(t){h+='<div class="card row"><div><b>'+esc(t.name)+'</b><div class="mut">'+esc(place(t))+'</div></div><div class="mut">'+nice(t.leaseEnd)+'</div></div>'})}
+  var empty=S.properties.filter(function(p){return S.tenants.filter(function(t){return t.propId===p.id&&isActive(t)}).length<(Number(p.units)||1)});
+  if(empty.length){h+='<h2>Open units</h2>';empty.forEach(function(p){var n=(Number(p.units)||1)-S.tenants.filter(function(t){return t.propId===p.id&&isActive(t)}).length;h+='<div class="card row"><div><b>'+esc(p.name)+'</b></div><div class="mut">'+n+' open</div></div>'})}
+  return h;
+}
+function viewTenants(){
+  var h='<div class="row"><h2 style="margin:0">Tenants</h2><button class="pri sm" data-a="addtenant">+ Tenant</button></div><div style="height:8px"></div>';
+  var cur=S.tenants.filter(isActive),past=S.tenants.filter(function(t){return !isActive(t)});
+  if(!cur.length)h+='<div class="card mut">No tenants yet. Tap + Tenant to add one.</div>';
+  S.properties.forEach(function(p){
+    var ts=cur.filter(function(t){return t.propId===p.id});if(!ts.length)return;
+    h+='<div class="mut" style="margin:10px 2px 6px"><b>'+esc(p.name)+'</b></div>';
+    ts.forEach(function(t){var s=status(t);h+='<div class="card row" data-a="open" data-id="'+t.id+'" style="cursor:pointer"><div><b>'+esc(t.name)+'</b> <span class="pill '+s.cls+'">'+esc(s.txt)+'</span><div class="mut">'+esc(t.unit||"")+(t.unit?" - ":"")+money(t.rent)+" per "+freqWord(t.freq)+'</div></div><div class="num">'+money(balance(t.id))+'</div></div>'});
+  });
+  if(past.length){h+='<div class="btns"><button class="sm" data-a="togglepast">'+(V.showPast?"Hide":"Show")+' past tenants ('+past.length+')</button></div>';
+    if(V.showPast)past.forEach(function(t){h+='<div class="card row" data-a="open" data-id="'+t.id+'" style="cursor:pointer"><div><b>'+esc(t.name)+'</b> <span class="pill off">Moved out '+nice(t.moveOut)+'</span><div class="mut">'+esc(place(t))+'</div></div><div class="num">'+money(balance(t.id))+'</div></div>'})}
+  return h;
+}
+function depositHeld(tid){var h=0;S.deposits.forEach(function(d){if(d.tenantId===tid)h+=(d.type==="received"?1:-1)*(Number(d.amount)||0)});return r2(h)}
+function viewTenant(t){
+  var s=status(t),b=balance(t.id),rows=ledger(t.id),h="";
+  h+='<button class="link" data-a="back">Back to all tenants</button>';
+  h+='<div class="card"><div class="row"><div><h3>'+esc(t.name)+' <span class="pill '+(isActive(t)?s.cls:"off")+'">'+esc(isActive(t)?s.txt:"Moved out")+'</span></h3><div class="mut">'+esc(place(t))+' - '+money(t.rent)+' per '+freqWord(t.freq)+(t.phone?' - '+esc(t.phone):'')+'</div>'+(t.leaseEnd?'<div class="mut">Lease ends '+nice(t.leaseEnd)+'</div>':'')+'</div><div class="num" style="text-align:right"><b style="font-size:20px">'+money(b)+'</b><div class="mut">'+(b>0?"owed":b<0?"credit":"balance")+'</div></div></div>';
+  h+='<div class="btns"><button class="pri" data-a="pay" data-id="'+t.id+'">Record payment</button><button data-a="charge" data-id="'+t.id+'">Add charge</button><button data-a="deposit" data-id="'+t.id+'">Deposit</button><button data-a="statement" data-id="'+t.id+'">Print statement</button>'+(b>0?'<button data-a="remind" data-id="'+t.id+'">Copy reminder text</button>':'')+'<button data-a="edittenant" data-id="'+t.id+'">Edit</button></div></div>';
+  var deps=S.deposits.filter(function(d){return d.tenantId===t.id});
+  if(deps.length){h+='<div class="card"><div class="row"><h3>Security deposit</h3><div class="num"><b>'+money(depositHeld(t.id))+'</b> <span class="mut">held</span></div></div><table>'+deps.map(function(d){return '<tr data-a="editdeposit" data-id="'+d.id+'" style="cursor:pointer"><td>'+nice(d.date)+'</td><td>'+(d.type==="received"?"Received":d.type==="returned"?"Returned":"Kept")+(d.note?' <span class="mut">'+esc(d.note)+'</span>':'')+'</td><td class="r num">'+money(d.amount)+'</td></tr>'}).join("")+'</table></div>'}
+  h+='<h2>Ledger</h2><div class="card scroll">';
+  if(!rows.length)h+='<div class="mut">Nothing here yet. Rent charges appear on each due date.</div>';
+  else{h+='<table><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th class="r">Balance</th><th></th></tr>';
+    rows.slice().reverse().forEach(function(r){h+='<tr><td>'+nice(r.date)+'</td><td>'+esc(r.label)+(r.note?'<div class="mut">'+esc(r.note)+'</div>':'')+'</td><td class="r num">'+(r.k==="p"?'<span style="color:var(--ok)">'+money(r.amt)+'</span>':money(r.amt))+'</td><td class="r num">'+money(r.bal)+'</td><td class="r">'+(r.k==="p"?'<button class="sm" data-a="receipt" data-id="'+r.id+'">Receipt</button> <button class="sm" data-a="editpay" data-id="'+r.id+'">Edit</button>':'<button class="sm" data-a="editcharge" data-id="'+r.id+'">Edit</button>')+'</td></tr>'});
+    h+='</table>'}
+  h+='</div>';
+  if(t.notes)h+='<div class="card"><h3>Notes</h3><div class="mut">'+esc(t.notes)+'</div></div>';
+  return h;
+}
+function years(){var ys={};ys[new Date().getFullYear()]=1;S.payments.concat(S.expenses).forEach(function(x){ys[+x.date.slice(0,4)]=1});return Object.keys(ys).map(Number).sort(function(a,b){return b-a})}
+function filterBar(){return '<div class="grid" style="grid-template-columns:1fr 1fr;margin-bottom:10px"><select data-c="year">'+years().map(function(y){return '<option'+(y===V.year?" selected":"")+'>'+y+'</option>'}).join("")+'</select><select data-c="prop"><option value="all">All properties</option>'+S.properties.map(function(p){return '<option value="'+p.id+'"'+(V.prop===p.id?" selected":"")+'>'+esc(p.name)+'</option>'}).join("")+'</select></div>'}
+function viewMoney(){
+  var h='<div class="row"><h2 style="margin:0">Expenses</h2><button class="pri sm" data-a="addexp">+ Expense</button></div><div style="height:8px"></div>'+filterBar();
+  var es=S.expenses.filter(function(e){return +e.date.slice(0,4)===V.year&&(V.prop==="all"||e.propId===V.prop)}).sort(function(a,b){return a.date<b.date?1:-1});
+  var tot=0;es.forEach(function(e){tot+=Number(e.amount)||0});
+  h+='<div class="card row"><div class="mut">'+es.length+' expenses in '+V.year+'</div><div class="num"><b>'+money(tot)+'</b></div></div>';
+  if(es.length){h+='<div class="card scroll"><table><tr><th>Date</th><th>Category</th><th>Property</th><th class="r">Amount</th></tr>'+es.map(function(e){var p=prop(e.propId);return '<tr data-a="editexp" data-id="'+e.id+'" style="cursor:pointer"><td>'+nice(e.date)+'</td><td>'+esc(e.category)+(e.vendor||e.note?'<div class="mut">'+esc([e.vendor,e.note].filter(Boolean).join(" - "))+'</div>':'')+'</td><td>'+esc(p?p.name:"")+'</td><td class="r num">'+money(e.amount)+'</td></tr>'}).join("")+'</table></div>'}
+  else h+='<div class="card mut">No expenses for this view. Tap + Expense after any repair, bill or supply run.</div>';
+  return h;
+}
+function report(year,propId){
+  var income=0,kept=0,cats={},exp=0;
+  S.payments.forEach(function(p){var t=tenant(p.tenantId);if(+p.date.slice(0,4)===year&&t&&(propId==="all"||t.propId===propId))income+=Number(p.amount)||0});
+  S.deposits.forEach(function(d){var t=tenant(d.tenantId);if(d.type==="kept"&&+d.date.slice(0,4)===year&&t&&(propId==="all"||t.propId===propId))kept+=Number(d.amount)||0});
+  S.expenses.forEach(function(e){if(+e.date.slice(0,4)===year&&(propId==="all"||e.propId===propId)){cats[e.category]=r2((cats[e.category]||0)+(Number(e.amount)||0));exp+=Number(e.amount)||0}});
+  return {income:r2(income),kept:r2(kept),cats:cats,exp:r2(exp),net:r2(income+kept-exp)};
+}
+function reportTable(rp){
+  var h='<table><tr><td>Rent and other payments received</td><td class="r num">'+money(rp.income)+'</td></tr>';
+  if(rp.kept)h+='<tr><td>Security deposits kept</td><td class="r num">'+money(rp.kept)+'</td></tr>';
+  SCHED_E.forEach(function(c){if(rp.cats[c])h+='<tr><td class="mut">'+esc(c)+'</td><td class="r num">-'+money(rp.cats[c])+'</td></tr>'});
+  h+='<tr><td><b>Total expenses</b></td><td class="r num"><b>'+money(rp.exp)+'</b></td></tr><tr><td><b>Net</b></td><td class="r num"><b>'+money(rp.net)+'</b></td></tr></table>';
+  return h;
+}
+function viewReports(){
+  var h='<h2 style="margin-top:0">Year-end summary</h2>'+filterBar();
+  var list=V.prop==="all"?S.properties:S.properties.filter(function(p){return p.id===V.prop});
+  if(!S.properties.length)return h+'<div class="card mut">Add a property to see reports.</div>';
+  if(V.prop==="all"&&S.properties.length>1)h+='<div class="card"><h3>All properties, '+V.year+'</h3>'+reportTable(report(V.year,"all"))+'</div>';
+  list.forEach(function(p){h+='<div class="card"><h3>'+esc(p.name)+', '+V.year+'</h3>'+reportTable(report(V.year,p.id))+'</div>'});
+  h+='<div class="btns"><button class="pri" data-a="printreport">Print or save as PDF</button><button data-a="csvpay">Payments CSV</button><button data-a="csvexp">Expenses CSV</button><button data-a="csvroll">Rent roll CSV</button></div>';
+  h+='<p class="mut">Income is counted when the money was received. Expense categories match the lines on IRS Schedule E. This is a worksheet for you or your tax preparer, not tax advice, and it does not calculate depreciation.</p>';
+  return h;
+}
+function viewMore(){
+  var h='<h2 style="margin-top:0">Properties</h2>';
+  S.properties.forEach(function(p){var n=S.tenants.filter(function(t){return t.propId===p.id&&isActive(t)}).length;h+='<div class="card row" data-a="editprop" data-id="'+p.id+'" style="cursor:pointer"><div><b>'+esc(p.name)+'</b><div class="mut">'+esc(p.address||"")+'</div></div><div class="mut">'+n+' of '+(p.units||1)+' rented</div></div>'});
+  h+='<div class="btns"><button class="pri" data-a="addprop">+ Property</button></div>';
+  h+='<h2>Back up and restore</h2><div class="card"><div class="mut">'+(S.settings.lastBackup?"Last backup: "+nice(S.settings.lastBackup):"No backup yet")+'. A backup is one small file. Keep it in your email or cloud drive. It also moves your records to a new phone or computer.</div><div class="btns"><button class="pri" data-a="backup">Back up now</button><button data-a="restore">Restore from a backup</button></div><input type="file" id="restorefile" accept=".json,application/json" style="display:none"></div>';
+  h+='<h2>Setup</h2><div class="btns"><button data-a="settings">Late fees, grace period, business name</button><button data-a="guide">Start Here guide</button><button data-a="sample">Load sample data</button><button class="danger" data-a="wipe">Erase everything</button></div>';
+  h+='<p class="mut">'+APP_NAME+' runs on this device only. There is no account, no subscription and nothing is uploaded.</p>';
+  return h;
+}
+function guide(){
+  showSheet('<div class="row"><h3>Start Here</h3><button class="sm" data-a="close">Close</button></div>'+
+  '<ol class="steps"><li><b>Add a property.</b> More, then + Property. Enter how many units or rooms you rent there.</li><li><b>Add each tenant.</b> Tenants, then + Tenant. Pick monthly, weekly or every 2 weeks, and the date to start charging rent from.</li><li><b>Rent adds itself.</b> On every due date the app adds the rent to that tenant\'s ledger. You never type rent due.</li><li><b>Record payments.</b> Tap + Payment at the top. A partial payment comes off the oldest balance first, so the amount still owed is always right.</li><li><b>Late rent.</b> After the grace period the tenant shows as Late. If you charge late fees, Home lists them for you to add or skip. You decide every time.</li><li><b>Receipts and statements.</b> In a tenant\'s ledger, tap Receipt next to a payment, or Print statement. Choose Save as PDF in the print window to send it.</li><li><b>Expenses.</b> Add each repair, bill or supply run and pick the category.</li><li><b>Year end.</b> Reports shows income, expenses by category and net for each property. Print it or export CSV files for your tax preparer.</li><li><b>Back up.</b> More, then Back up now. Do it at least once a week. The app reminds you.</li></ol>'+
+  '<h3 style="margin-top:14px">Good to know</h3><p class="mut"><b>Where are my records?</b> In this browser on this device. Clearing your browser data erases them, which is why backups matter.<br><b>Phone and computer?</b> Each device keeps its own copy. Back up on one and Restore on the other to move records.<br><b>Deposits.</b> Kept separate from rent so your income numbers stay right.<br><b>Late fees and notices.</b> Rules differ by state and by lease. The app keeps records and does the math. It does not give legal or tax advice.</p>');
+}
+
+/* ---------- actions ---------- */
+function reminderText(t){var b=balance(t.id),first=String(t.name).split(" ")[0];return "Hi "+first+", this is a friendly reminder that "+money(b)+" is due for "+place(t)+". Please let me know when I can expect it. Thank you."+(S.settings.business?" - "+S.settings.business:"")}
+function copyText(txt){
+  function fb(){var ta=document.createElement("textarea");ta.value=txt;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast("Reminder copied. Paste it into a text.")}catch(e){window.prompt("Copy this message:",txt)}document.body.removeChild(ta)}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(function(){toast("Reminder copied. Paste it into a text.")},fb)}else fb();
+}
+function download(name,text,type){var b=new Blob([text],{type:type||"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);document.body.removeChild(a)},500)}
+function csv(rows){return rows.map(function(r){return r.map(function(c){c=String(c==null?"":c);if(/^[=+\-@]/.test(c)&&isNaN(Number(c)))c="'"+c;return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(",")}).join("\r\n")}
+function doBackup(){S.settings.lastBackup=today();S.settings.changedSinceBackup=false;save(false);download("doorledger-backup-"+today()+".json",JSON.stringify(S,null,1),"application/json");toast("Backup file saved");render()}
+function doRestore(file){var fr=new FileReader();fr.onload=function(){try{var d=JSON.parse(fr.result);if(!d||!Array.isArray(d.tenants)||!Array.isArray(d.payments))throw 0;if(!window.confirm("Replace everything in the app with this backup?"))return;S=normalize(d);save(false);V.tenantId=null;toast("Backup restored");render()}catch(e){toast("That file is not a DoorLedger backup")}};fr.readAsText(file)}
+function printDoc(html){document.getElementById("print").innerHTML=html;setTimeout(function(){window.print()},50)}
+function head(){return '<h1>'+esc(S.settings.business||APP_NAME)+'</h1>'}
+function printReceipt(pid){
+  var p=byId(S.payments,pid),t=tenant(p.tenantId),rows=ledger(t.id),after=0;
+  rows.forEach(function(r){if(r.k==="p"&&r.id===pid)after=r.bal});
+  printDoc(head()+'<h2>Rent receipt</h2><table><tr><td>Received from</td><td><b>'+esc(t.name)+'</b></td></tr><tr><td>For</td><td>'+esc(place(t))+'</td></tr><tr><td>Date received</td><td>'+nice(p.date)+'</td></tr><tr><td>Amount</td><td><b>'+money(p.amount)+'</b></td></tr><tr><td>Paid by</td><td>'+esc(p.method||"")+(p.note?" - "+esc(p.note):"")+'</td></tr><tr><td>Balance after this payment</td><td>'+money(after)+'</td></tr></table><p class="mut">Receipt created '+nice(today())+'.</p>');
+}
+function printStatement(tid){
+  var t=tenant(tid),rows=ledger(tid);
+  printDoc(head()+'<h2>Tenant statement</h2><p><b>'+esc(t.name)+'</b><br>'+esc(place(t))+'<br>Statement date: '+nice(today())+'</p><table><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th class="r">Balance</th></tr>'+rows.map(function(r){return '<tr><td>'+nice(r.date)+'</td><td>'+esc(r.label)+(r.note?" - "+esc(r.note):"")+'</td><td class="r">'+money(r.amt)+'</td><td class="r">'+money(r.bal)+'</td></tr>'}).join("")+'</table><h2>Balance due: '+money(balance(tid))+'</h2>'+(depositHeld(tid)?'<p>Security deposit held: '+money(depositHeld(tid))+'</p>':''));
+}
+function printReport(){
+  var list=V.prop==="all"?S.properties:S.properties.filter(function(p){return p.id===V.prop}),h=head()+'<h2>Rental income and expense summary, '+V.year+'</h2>';
+  if(V.prop==="all"&&S.properties.length>1)h+='<h2>All properties</h2>'+reportTable(report(V.year,"all"));
+  list.forEach(function(p){h+='<h2>'+esc(p.name)+(p.address?" - "+esc(p.address):"")+'</h2>'+reportTable(report(V.year,p.id))});
+  h+='<p class="mut">Income counted when received. Categories follow IRS Schedule E. Worksheet only, not tax advice. Depreciation is not included.</p>';
+  printDoc(h);
+}
+function exportCsv(kind){
+  var rows;
+  if(kind==="pay"){rows=[["Date","Tenant","Property","Unit","Amount","Method","Note"]];S.payments.filter(function(p){return +p.date.slice(0,4)===V.year}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(p){var t=tenant(p.tenantId)||{},pr=prop(t.propId)||{};rows.push([p.date,t.name,pr.name,t.unit,r2(p.amount).toFixed(2),p.method,p.note])})}
+  else if(kind==="exp"){rows=[["Date","Property","Category","Paid to","Amount","Note"]];S.expenses.filter(function(e){return +e.date.slice(0,4)===V.year}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(e){var pr=prop(e.propId)||{};rows.push([e.date,pr.name,e.category,e.vendor,r2(e.amount).toFixed(2),e.note])})}
+  else{rows=[["Property","Unit","Tenant","Phone","Rent","Due every","Lease end","Balance owed","Deposit held","Status"]];S.tenants.filter(isActive).forEach(function(t){var pr=prop(t.propId)||{};rows.push([pr.name,t.unit,t.name,t.phone,r2(t.rent).toFixed(2),freqWord(t.freq),t.leaseEnd,balance(t.id).toFixed(2),depositHeld(t.id).toFixed(2),status(t).txt])})}
+  download("doorledger-"+(kind==="pay"?"payments-"+V.year:kind==="exp"?"expenses-"+V.year:"rent-roll-"+today())+".csv",csv(rows),"text/csv");
+}
+function quickPay(){
+  var ts=S.tenants.filter(isActive);
+  if(!ts.length){toast("Add a tenant first");V.tab="tenants";render();return editTenant()}
+  if(ts.length===1)return addPayment(ts[0].id);
+  ts.sort(function(a,b){return balance(b.id)-balance(a.id)});
+  showSheet('<div class="row"><h3>Who paid?</h3><button class="sm" data-a="close">Close</button></div>'+ts.map(function(t){return '<div class="card row" data-a="pay" data-id="'+t.id+'" style="cursor:pointer;margin-top:8px"><div><b>'+esc(t.name)+'</b><div class="mut">'+esc(place(t))+'</div></div><div class="num">'+money(balance(t.id))+'</div></div>'}).join(""));
+}
+function loadSample(){
+  if((S.properties.length||S.tenants.length)&&!window.confirm("Replace what is in the app with sample data? Back up first if you have real records."))return;
+  S=blank();S.settings.business="Sample Rentals";
+  var t0=today(),m0=t0.slice(0,8)+"01",p1={id:"p1",name:"Maple St Duplex",address:"114 Maple St",units:2},p2={id:"p2",name:"Oak Ave Rooming House",address:"27 Oak Ave",units:4};
+  S.properties=[p1,p2];
+  var back=addDays(m0,-62);back=back.slice(0,8)+"01";
+  S.tenants=[
+    {id:"t1",name:"Dana Brooks",propId:"p1",unit:"Unit 1",phone:"555-0101",rent:950,freq:"monthly",dueDay:1,chargeFrom:back,leaseEnd:addDays(t0,45),moveOut:"",notes:""},
+    {id:"t2",name:"Luis Ortega",propId:"p1",unit:"Unit 2",phone:"555-0102",rent:900,freq:"monthly",dueDay:1,chargeFrom:back,leaseEnd:"",moveOut:"",notes:""},
+    {id:"t3",name:"Kim Tran",propId:"p2",unit:"Room A",phone:"555-0103",rent:150,freq:"weekly",dueDay:1,chargeFrom:addDays(t0,-35),leaseEnd:"",moveOut:"",notes:"Pays cash on Fridays"},
+    {id:"t4",name:"Marcus Hill",propId:"p2",unit:"Room B",phone:"555-0104",rent:160,freq:"weekly",dueDay:1,chargeFrom:addDays(t0,-28),leaseEnd:"",moveOut:"",notes:""}
+  ];
+  genRent();
+  S.tenants.forEach(function(t){var cs=S.charges.filter(function(c){return c.tenantId===t.id});cs.forEach(function(c,i){
+    if(t.id==="t2"&&i===cs.length-1){if(c.date<t0)S.payments.push({id:uid(),tenantId:t.id,amount:400,date:addDays(c.date,2)>t0?t0:addDays(c.date,2),method:"Zelle",note:"Partial"});return}
+    if(t.id==="t4"&&i>=cs.length-2)return;
+    S.payments.push({id:uid(),tenantId:t.id,amount:c.amount,date:c.date,method:t.freq==="weekly"?"Cash":"Check",note:""});
+  })});
+  S.deposits=[{id:uid(),tenantId:"t1",type:"received",amount:950,date:back,note:""},{id:uid(),tenantId:"t2",type:"received",amount:900,date:back,note:""}];
+  S.expenses=[{id:uid(),propId:"p1",date:addDays(t0,-40),category:"Repairs",amount:285,vendor:"Ace Plumbing",note:"Kitchen faucet"},{id:uid(),propId:"p1",date:addDays(t0,-20),category:"Insurance",amount:112.5,vendor:"",note:"Monthly premium"},{id:uid(),propId:"p2",date:addDays(t0,-12),category:"Utilities",amount:198.4,vendor:"Electric company",note:""},{id:uid(),propId:"p2",date:addDays(t0,-5),category:"Supplies",amount:46.18,vendor:"Hardware store",note:"Smoke detectors"}];
+  save();V={tab:"home",tenantId:null,year:new Date().getFullYear(),prop:"all",showPast:false};toast("Sample data loaded");render();
+}
+
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-a]");if(!el)return;
+  var a=el.getAttribute("data-a"),id=el.getAttribute("data-id");
+  if(a==="tab"){V.tab=id;if(id==="tenants")V.tenantId=null;render();window.scrollTo(0,0)}
+  else if(a==="close")closeSheet();
+  else if(a==="formdel"){if(openForm.del)openForm.del()}
+  else if(a==="addprop")editProperty();
+  else if(a==="editprop")editProperty(id);
+  else if(a==="addtenant")editTenant();
+  else if(a==="edittenant")editTenant(id);
+  else if(a==="open"){closeSheet();V.tab="tenants";V.tenantId=id;render();window.scrollTo(0,0)}
+  else if(a==="back"){V.tenantId=null;render()}
+  else if(a==="togglepast"){V.showPast=!V.showPast;render()}
+  else if(a==="quickpay")quickPay();
+  else if(a==="pay"){e.stopPropagation();addPayment(id)}
+  else if(a==="editpay"){var p=byId(S.payments,id);addPayment(p.tenantId,id)}
+  else if(a==="charge")addCharge(id);
+  else if(a==="editcharge"){var c=byId(S.charges,id);addCharge(c.tenantId,id)}
+  else if(a==="deposit")addDeposit(id);
+  else if(a==="editdeposit"){var d=byId(S.deposits,id);addDeposit(d.tenantId,id)}
+  else if(a==="remind"){e.stopPropagation();copyText(reminderText(tenant(id)))}
+  else if(a==="receipt")printReceipt(id);
+  else if(a==="statement")printStatement(id);
+  else if(a==="addfee"){var ch=byId(S.charges,id);if(ch){var f=feeSuggestions().filter(function(x){return x.c.id===id})[0];if(f){S.charges.push({id:uid(),tenantId:ch.tenantId,type:"late",amount:f.fee,date:today(),note:"Late fee for rent due "+nice(ch.date),lateFor:id});save();toast("Late fee added");render()}}}
+  else if(a==="skipfee"){S.dismissedFees[id]=1;save();render()}
+  else if(a==="addexp")addExpense();
+  else if(a==="editexp")addExpense(id);
+  else if(a==="printreport")printReport();
+  else if(a==="csvpay")exportCsv("pay");
+  else if(a==="csvexp")exportCsv("exp");
+  else if(a==="csvroll")exportCsv("roll");
+  else if(a==="backup")doBackup();
+  else if(a==="restore")document.getElementById("restorefile").click();
+  else if(a==="settings")editSettings();
+  else if(a==="guide")guide();
+  else if(a==="sample")loadSample();
+  else if(a==="wipe"){if(window.confirm("Erase every property, tenant and payment from this device? Back up first if you may want them again.")&&window.confirm("Last check. Erase everything?")){S=blank();save(false);V.tenantId=null;V.tab="home";render()}}
+});
+document.addEventListener("change",function(e){
+  var c=e.target.getAttribute&&e.target.getAttribute("data-c");
+  if(c==="year"){V.year=+e.target.value;render()}
+  else if(c==="prop"){V.prop=e.target.value;render()}
+  else if(e.target.id==="restorefile"&&e.target.files[0]){doRestore(e.target.files[0]);e.target.value=""}
+});
+document.getElementById("modal").addEventListener("click",function(e){if(e.target.id==="modal")closeSheet()});
+render();
+</script>
+</body>
+</html>
