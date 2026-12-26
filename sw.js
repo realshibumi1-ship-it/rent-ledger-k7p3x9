@@ -1,5 +1,5 @@
-/* DoorLedger offline helper: newest copy when online, saved copy when not */
-var C="doorledger-v1";
+/* Offline helper: newest copy when online, saved copy when not */
+var C="lrt-v2";
 self.addEventListener("install",function(e){self.skipWaiting();e.waitUntil(caches.open(C).then(function(c){return c.addAll(["./","./index.html"])}))});
 self.addEventListener("activate",function(e){e.waitUntil(self.clients.claim())});
 self.addEventListener("fetch",function(e){

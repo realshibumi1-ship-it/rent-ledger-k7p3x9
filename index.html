@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DoorLedger - Landlord Rent Tracker</title>
+<title>Landlord Rent Tracker</title>
 <style>
 :root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1f2a27;--mut:#66736f;--line:#e2dccf;--pri:#1f6f5c;--pri-ink:#fff;--soft:#e3f0ec;--warn:#b4541a;--warnbg:#fbeadc;--bad:#a12d2d;--badbg:#f8e1e1;--ok:#1f6f5c;--okbg:#e3f0ec}
 @media (prefers-color-scheme:dark){:root{--bg:#141a18;--card:#1d2522;--ink:#eaf0ed;--mut:#9aa8a3;--line:#2f3a36;--pri:#4fb99f;--pri-ink:#0d1614;--soft:#22332e;--warn:#f0a36b;--warnbg:#3a2a1d;--bad:#f08a8a;--badbg:#3a2020;--ok:#4fb99f;--okbg:#22332e}}
@@ -84,8 +84,8 @@ ol.steps{padding-left:20px;margin:6px 0}ol.steps li{margin:6px 0}
 <input type="file" id="scanfile" accept="image/*" capture="environment" style="display:none">
 <script>
 "use strict";
-/* DoorLedger - one-file landlord rent tracker. Runs offline. All data stays in this browser. */
-var APP_NAME="DoorLedger", KEY="doorledger.v1";
+/* Landlord Rent Tracker by Shibumi Digitals - one-file app. Runs offline. All data stays in this browser. */
+var APP_NAME="Landlord Rent Tracker", KEY="doorledger.v1";
 var SCHED_E=["Advertising","Auto and travel","Cleaning and maintenance","Commissions","Insurance","Legal and professional fees","Management fees","Mortgage interest","Other interest","Repairs","Supplies","Taxes","Utilities","Other"];
 var METHODS=["Cash","Check","Zelle","Cash App","Venmo","Money order","Bank transfer","Card","Other"];
 var memOnly=false;
@@ -353,7 +353,7 @@ function ask(msg,cb,yes){askCb=cb;showSheet('<h3>Please confirm</h3><p>'+esc(msg
 function render(){
   genRent();genRecurring();
   var a=document.getElementById("app"),h="";
-  h+='<header class="top"><div><h1>'+APP_NAME+'</h1><small>'+esc(S.settings.business||"Landlord rent tracker")+'</small></div><button class="pri sm" data-a="quickpay">+ Payment</button></header>';
+  h+='<header class="top"><div><h1>'+APP_NAME+'</h1><small>'+esc(S.settings.business||"by Shibumi Digitals")+'</small></div><button class="pri sm" data-a="quickpay">+ Payment</button></header>';
   if(memOnly)h+='<div class="note">This browser is not saving your entries. Use More, then Back up, before you close this page.</div>';
   if(S.settings.sample)h+='<div class="note info">You are looking at sample data. Nothing here is real. <button class="link" data-a="exitsample">Clear it and go back to the start</button></div>';
   if(V.tab==="home")h+=viewHome();else if(V.tab==="tenants")h+=V.tenantId&&tenant(V.tenantId)?viewTenant(tenant(V.tenantId)):viewTenants();else if(V.tab==="money")h+=viewMoney();else if(V.tab==="reports")h+=viewReports();else h+=viewMore();
@@ -854,18 +854,18 @@ function download(name,text,type){var b=new Blob([text],{type:type||"text/plain"
 function csv(rows){return rows.map(function(r){return r.map(function(c){c=String(c==null?"":c);if(/^[=+\-@]/.test(c)&&isNaN(Number(c)))c="'"+c;return /[",\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(",")}).join("\r\n")}
 function doBackup(withFiles){
   S.settings.lastBackup=today();S.settings.changedSinceBackup=false;save(false);
-  if(!withFiles){download("doorledger-backup-"+today()+".json",JSON.stringify(S,null,1),"application/json");toast("Backup file saved");render();return}
+  if(!withFiles){download("rent-tracker-backup-"+today()+".json",JSON.stringify(S,null,1),"application/json");toast("Backup file saved");render();return}
   allFiles().then(function(fs){
     var out=JSON.parse(JSON.stringify(S));
     out.files=fs.map(function(f){return {id:f.id,tenantId:f.tenantId,kind:f.kind,label:f.label,date:f.date,mime:f.mime,iv:b64(f.iv),data:b64(f.data)}});
-    download("doorledger-backup-with-files-"+today()+".json",JSON.stringify(out),"application/json");toast("Backup with tenant files saved");render();
+    download("rent-tracker-backup-with-files-"+today()+".json",JSON.stringify(out),"application/json");toast("Backup with tenant files saved");render();
   }).catch(function(){toast("Could not read the tenant files")});
 }
 function doRestore(file){var fr=new FileReader();fr.onload=function(){try{var d=JSON.parse(fr.result);if(!d||!Array.isArray(d.tenants)||!Array.isArray(d.payments))throw 0;ask("Replace everything in the app with this backup?",function(){
     var keep=S.settings.vault,files=d.files;delete d.files;S=normalize(d);vaultKey=null;
     if(Array.isArray(files)){clearFiles().then(function(){return Promise.all(files.map(function(f){return putFile({id:f.id,tenantId:f.tenantId,kind:f.kind,label:f.label,date:f.date,mime:f.mime,iv:unb64(f.iv),data:unb64(f.data).buffer})}))}).then(render).catch(function(){toast("Tenant files could not be restored")})}
     else if(keep){S.settings.vault=keep}
-    save(false);V.tenantId=null;toast("Backup restored");render()},"Yes, replace")}catch(e){toast("That file is not a DoorLedger backup")}};fr.readAsText(file)}
+    save(false);V.tenantId=null;toast("Backup restored");render()},"Yes, replace")}catch(e){toast("That file is not a backup from this app")}};fr.readAsText(file)}
 function printDoc(html){document.getElementById("print").innerHTML=html;setTimeout(function(){window.print()},50)}
 function head(){return '<h1>'+esc(S.settings.business||APP_NAME)+'</h1>'}
 function printReceipt(pid){
@@ -891,7 +891,7 @@ function exportCsv(kind){
   else if(kind==="mil"){rows=[["Date","Property","Miles","Purpose"]];S.trips.filter(function(x){return +x.date.slice(0,4)===V.year}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(x){var pr=prop(x.propId)||{};rows.push([x.date,pr.name,x.miles,x.purpose])})}
   else if(kind==="rep"){rows=[["Date","Property","Unit","Issue","Status","Vendor","Cost","Note"]];S.repairs.slice().sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(x){var pr=prop(x.propId)||{},v=byId(S.vendors,x.vendorId)||{};rows.push([x.date,pr.name,x.unit,x.issue,x.status,v.name,x.cost?r2(x.cost).toFixed(2):"",x.note])})}
   else{rows=[["Property","Unit","Tenant","Phone","Rent","Due every","Lease end","Balance owed","Deposit held","Deposit waived","Status"]];S.tenants.filter(isActive).forEach(function(t){var pr=prop(t.propId)||{};rows.push([pr.name,t.unit,t.name,t.phone,r2(t.rent).toFixed(2),freqWord(t.freq),t.leaseEnd,balance(t.id).toFixed(2),depositHeld(t.id).toFixed(2),depositWaived(t.id)?"Yes":"",status(t).txt])})}
-  download("doorledger-"+(kind==="pay"?"payments-"+V.year:kind==="exp"?"expenses-"+V.year:kind==="mil"?"mileage-"+V.year:kind==="rep"?"repairs":"rent-roll-"+today())+".csv",csv(rows),"text/csv");
+  download("rent-tracker-"+(kind==="pay"?"payments-"+V.year:kind==="exp"?"expenses-"+V.year:kind==="mil"?"mileage-"+V.year:kind==="rep"?"repairs":"rent-roll-"+today())+".csv",csv(rows),"text/csv");
 }
 function quickPay(){
   var ts=S.tenants.filter(isActive);
