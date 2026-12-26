@@ -751,6 +751,8 @@ document.addEventListener("change",function(e){
 });
 document.getElementById("modal").addEventListener("click",function(e){if(e.target.id==="modal")closeSheet()});
 render();
+/* when opened from a web link, keep a copy so the app still opens with no signal */
+if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").catch(function(){})}
 </script>
 </body>
 </html>
