@@ -301,18 +301,19 @@ function addCharge(tid,cid){
 function addDeposit(tid,did){
   var t=tenant(tid),d=did?byId(S.deposits,did):null;
   openForm(d?"Edit deposit entry":"Security deposit - "+t.name,[
-    {k:"type",label:"What happened",type:"select",opts:[{v:"received",l:"Deposit received"},{v:"returned",l:"Returned to tenant"},{v:"kept",l:"Kept for damage or unpaid rent"}],def:"received"},
-    {k:"amount",label:"Amount",type:"number",req:true},
+    {k:"type",label:"What happened",type:"select",opts:[{v:"received",l:"Deposit received"},{v:"returned",l:"Returned to tenant"},{v:"kept",l:"Kept for damage or unpaid rent"},{v:"waived",l:"Waived (no deposit required)"}],def:"received"},
+    {k:"amount",label:"Amount",type:"number",hint:"For a waived deposit, enter the amount you waived or leave it at 0."},
     {k:"date",label:"Date",type:"date",def:today()},
     {k:"note",label:"Note (optional)"}
   ],d,function(o){
-    if(!(o.amount>0))return "Enter the amount";
+    if(o.type!=="waived"&&!(o.amount>0))return "Enter the amount";
+    if(!(o.amount>0))o.amount=0;
     if(!o.date)o.date=today();
-    if(o.type!=="received"){var held=r2(depositHeld(tid)-(d?(d.type==="received"?1:-1)*d.amount:0));if(o.amount>held+0.004)return held>0?"Only "+money(held)+" of deposit is held for this tenant":"No deposit is held for this tenant. To give back rent, use Refund credit or delete the payment."}
+    if(o.type==="returned"||o.type==="kept"){var held=r2(depositHeld(tid)-(d?depSign(d.type)*d.amount:0));if(o.amount>held+0.004)return held>0?"Only "+money(held)+" of deposit is held for this tenant":"No deposit is held for this tenant. To give back rent, use Refund credit or delete the payment."}
     if(d){d.type=o.type;d.amount=o.amount;d.date=o.date;d.note=o.note}else{S.deposits.push({id:uid(),tenantId:tid,type:o.type,amount:o.amount,date:o.date,note:o.note})}
     save();
   },d?function(){ask("Delete this deposit entry?",function(){S.deposits=S.deposits.filter(function(x){return x.id!==d.id});save();closeSheet();render()})}:null,
-  "This is only for the security deposit. Deposits are tracked on their own and are not rent. To take back a rent payment, delete the payment or use Refund credit.");
+  "This is only for the security deposit. Choose Waived if you did not require one. Deposits are tracked on their own and are not rent. To take back a rent payment, delete the payment or use Refund credit.");
 }
 function addExpense(eid){
   if(!S.properties.length){toast("Add a property first");return editProperty()}
@@ -400,14 +401,17 @@ function viewTenants(){
     if(V.showPast)past.forEach(function(t){h+='<div class="card row" data-a="open" data-id="'+t.id+'" style="cursor:pointer"><div><b>'+esc(t.name)+'</b> <span class="pill off">Moved out '+nice(t.moveOut)+'</span><div class="mut">'+esc(place(t))+'</div></div><div class="num">'+money(balance(t.id))+'</div></div>'})}
   return h;
 }
-function depositHeld(tid){var h=0;S.deposits.forEach(function(d){if(d.tenantId===tid)h+=(d.type==="received"?1:-1)*(Number(d.amount)||0)});return r2(h)}
+function depSign(ty){return ty==="received"?1:ty==="waived"?0:-1}
+function depositHeld(tid){var h=0;S.deposits.forEach(function(d){if(d.tenantId===tid)h+=depSign(d.type)*(Number(d.amount)||0)});return r2(h)}
+function depositWaived(tid){return depositHeld(tid)<0.005&&S.deposits.some(function(d){return d.tenantId===tid&&d.type==="waived"})}
+function depWord(ty){return ty==="received"?"Received":ty==="returned"?"Returned":ty==="waived"?"Waived":"Kept"}
 function viewTenant(t){
   var s=status(t),b=balance(t.id),rows=ledger(t.id),h="";
   h+='<button class="link" data-a="back">Back to all tenants</button>';
   h+='<div class="card"><div class="row"><div><h3>'+esc(t.name)+' <span class="pill '+(isActive(t)?s.cls:"off")+'">'+esc(isActive(t)?s.txt:"Moved out")+'</span></h3><div class="mut">'+esc(place(t))+' - '+money(t.rent)+' per '+freqWord(t.freq)+(t.phone?' - '+esc(t.phone):'')+'</div>'+(t.leaseEnd?'<div class="mut">Lease ends '+nice(t.leaseEnd)+'</div>':'')+'</div><div class="num" style="text-align:right"><b style="font-size:20px">'+money(b)+'</b><div class="mut">'+(b>0?"owed":b<0?"credit":"balance")+'</div></div></div>';
   h+='<div class="btns"><button class="pri" data-a="pay" data-id="'+t.id+'">Record payment</button><button data-a="charge" data-id="'+t.id+'">Add charge</button><button data-a="deposit" data-id="'+t.id+'">Deposit</button><button data-a="statement" data-id="'+t.id+'">Print statement</button>'+(b>0?'<button data-a="remind" data-id="'+t.id+'">Copy reminder text</button>':'')+(b<-0.004?'<button data-a="refund" data-id="'+t.id+'">Refund credit</button>':'')+'<button data-a="edittenant" data-id="'+t.id+'">Edit</button></div></div>';
   var deps=S.deposits.filter(function(d){return d.tenantId===t.id});
-  if(deps.length){h+='<div class="card"><div class="row"><h3>Security deposit</h3><div class="num"><b>'+money(depositHeld(t.id))+'</b> <span class="mut">held</span></div></div><table>'+deps.map(function(d){return '<tr data-a="editdeposit" data-id="'+d.id+'" style="cursor:pointer"><td>'+nice(d.date)+'</td><td>'+(d.type==="received"?"Received":d.type==="returned"?"Returned":"Kept")+(d.note?' <span class="mut">'+esc(d.note)+'</span>':'')+'</td><td class="r num">'+money(d.amount)+'</td></tr>'}).join("")+'</table></div>'}
+  if(deps.length){h+='<div class="card"><div class="row"><h3>Security deposit</h3><div class="num">'+(depositWaived(t.id)?'<span class="pill off">Waived</span>':'<b>'+money(depositHeld(t.id))+'</b> <span class="mut">held</span>')+'</div></div><table>'+deps.map(function(d){return '<tr data-a="editdeposit" data-id="'+d.id+'" style="cursor:pointer"><td>'+nice(d.date)+'</td><td>'+depWord(d.type)+(d.note?' <span class="mut">'+esc(d.note)+'</span>':'')+'</td><td class="r num">'+(d.type==="waived"&&!(d.amount>0)?"":money(d.amount))+'</td></tr>'}).join("")+'</table></div>'}
   h+='<div id="tfile"></div>';
   h+='<h2>Ledger</h2><div class="card scroll">';
   if(!rows.length)h+='<div class="mut">Nothing here yet. Rent charges appear on each due date.</div>';
@@ -636,7 +640,7 @@ function printReceipt(pid){
 }
 function printStatement(tid){
   var t=tenant(tid),rows=ledger(tid);
-  printDoc(head()+'<h2>Tenant statement</h2><p><b>'+esc(t.name)+'</b><br>'+esc(place(t))+'<br>Statement date: '+nice(today())+'</p><table><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th class="r">Balance</th></tr>'+rows.map(function(r){return '<tr><td>'+nice(r.date)+'</td><td>'+esc(r.label)+(r.note?" - "+esc(r.note):"")+'</td><td class="r">'+money(r.amt)+'</td><td class="r">'+money(r.bal)+'</td></tr>'}).join("")+'</table><h2>Balance due: '+money(balance(tid))+'</h2>'+(depositHeld(tid)?'<p>Security deposit held: '+money(depositHeld(tid))+'</p>':''));
+  printDoc(head()+'<h2>Tenant statement</h2><p><b>'+esc(t.name)+'</b><br>'+esc(place(t))+'<br>Statement date: '+nice(today())+'</p><table><tr><th>Date</th><th>Item</th><th class="r">Amount</th><th class="r">Balance</th></tr>'+rows.map(function(r){return '<tr><td>'+nice(r.date)+'</td><td>'+esc(r.label)+(r.note?" - "+esc(r.note):"")+'</td><td class="r">'+money(r.amt)+'</td><td class="r">'+money(r.bal)+'</td></tr>'}).join("")+'</table><h2>Balance due: '+money(balance(tid))+'</h2>'+(depositWaived(tid)?'<p>Security deposit: waived</p>':depositHeld(tid)?'<p>Security deposit held: '+money(depositHeld(tid))+'</p>':''));
 }
 function printReport(){
   var list=V.prop==="all"?S.properties:S.properties.filter(function(p){return p.id===V.prop}),h=head()+'<h2>Rental income and expense summary, '+V.year+'</h2>';
@@ -649,7 +653,7 @@ function exportCsv(kind){
   var rows;
   if(kind==="pay"){rows=[["Date","Tenant","Property","Unit","Amount","Method","Note"]];S.payments.filter(function(p){return +p.date.slice(0,4)===V.year}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(p){var t=tenant(p.tenantId)||{},pr=prop(t.propId)||{};rows.push([p.date,t.name,pr.name,t.unit,r2(p.amount).toFixed(2),p.method,p.note])})}
   else if(kind==="exp"){rows=[["Date","Property","Category","Paid to","Amount","Note"]];S.expenses.filter(function(e){return +e.date.slice(0,4)===V.year}).sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(e){var pr=prop(e.propId)||{};rows.push([e.date,pr.name,e.category,e.vendor,r2(e.amount).toFixed(2),e.note])})}
-  else{rows=[["Property","Unit","Tenant","Phone","Rent","Due every","Lease end","Balance owed","Deposit held","Status"]];S.tenants.filter(isActive).forEach(function(t){var pr=prop(t.propId)||{};rows.push([pr.name,t.unit,t.name,t.phone,r2(t.rent).toFixed(2),freqWord(t.freq),t.leaseEnd,balance(t.id).toFixed(2),depositHeld(t.id).toFixed(2),status(t).txt])})}
+  else{rows=[["Property","Unit","Tenant","Phone","Rent","Due every","Lease end","Balance owed","Deposit held","Deposit waived","Status"]];S.tenants.filter(isActive).forEach(function(t){var pr=prop(t.propId)||{};rows.push([pr.name,t.unit,t.name,t.phone,r2(t.rent).toFixed(2),freqWord(t.freq),t.leaseEnd,balance(t.id).toFixed(2),depositHeld(t.id).toFixed(2),depositWaived(t.id)?"Yes":"",status(t).txt])})}
   download("doorledger-"+(kind==="pay"?"payments-"+V.year:kind==="exp"?"expenses-"+V.year:"rent-roll-"+today())+".csv",csv(rows),"text/csv");
 }
 function quickPay(){
